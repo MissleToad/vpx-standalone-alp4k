@@ -78,8 +78,6 @@ Const CalloutVolume  = 0.7  ' table voice callouts (vo_ files: jackpot, multibal
 Const CreatureVolume = 0.5  ' idol target screams (enemy_ files) - the "ahhh!" yells near the ramp entrance
 Const EffectVolume   = 0.5  ' thunder, alarm, explosions, fanfares, coin, bonus
 Const AnimalVolume   = 0.5  ' mission-start lion / herd / monkey sounds
-Const SkipShrillCreatures = True     ' True = never play the high-pitched screeches below on idol/blue target hits
-Const ShrillCreatures = ",1,12,13,"  ' enemy_ numbers treated as shrill (keep the commas at both ends)
 Const BattleMusicDuck = 1   ' music level while a PuP mission video plays (1 = no change, 0.5 = half, 0 = mute)
 ' Each sound file is also evened out by the SoundTrim list further down, so the
 ' numbers above set the level of a whole group of sounds that are already matched.
@@ -794,8 +792,8 @@ End Sub
 Function SoundTrim(soundname)
     Select Case LCase(soundname)
         ' creature
-        Case "enemy_12": SoundTrim = 0.20 'shrill, extra -3 to -5 dB
-        Case "enemy_13": SoundTrim = 0.20 'shrill, extra -3 to -5 dB
+        Case "enemy_12": SoundTrim = 0.20 '4kp: shrill bird/eagle screech, turned down extra
+        Case "enemy_13": SoundTrim = 0.20 '4kp: shrill bird/eagle screech, turned down extra
         Case "enemy_21": SoundTrim = 0.38
         Case "enemy_25": SoundTrim = 0.42
         Case "enemy_15": SoundTrim = 0.43
@@ -803,14 +801,14 @@ Function SoundTrim(soundname)
         Case "enemy_23": SoundTrim = 0.44
         Case "enemy_9": SoundTrim = 0.44
         Case "enemy_10": SoundTrim = 0.47
-        Case "enemy_16": SoundTrim = 0.33 'shrill, extra -3 to -5 dB
-        Case "enemy_1": SoundTrim = 0.30 'shrill, extra -3 to -5 dB
+        Case "enemy_16": SoundTrim = 0.33 '4kp: shrill bird/eagle screech, turned down extra
+        Case "enemy_1": SoundTrim = 0.30 '4kp: shrill bird/eagle screech, turned down extra
         Case "enemy_22": SoundTrim = 0.48
         Case "enemy_3": SoundTrim = 0.50
         Case "enemy_11": SoundTrim = 0.51
         Case "enemy_19": SoundTrim = 0.51
         Case "enemy_8": SoundTrim = 0.51
-        Case "enemy_2": SoundTrim = 0.36 'shrill, extra -3 to -5 dB
+        Case "enemy_2": SoundTrim = 0.36 '4kp: shrill bird/eagle screech, turned down extra
         Case "enemy_14": SoundTrim = 0.54
         Case "enemy_26": SoundTrim = 0.57
         Case "enemy_7": SoundTrim = 0.58
@@ -3737,14 +3735,6 @@ Sub Check5BankTargets
     FlashForMs f5, 1000, 50, 0
     FlashForMs f6, 1000, 50, 0
     tmp = INT(RND * 26) + 1
-    '4kp start
-    ' skip the shrill bird/eagle screeches when SkipShrillCreatures is True
-    If SkipShrillCreatures Then
-        Do While InStr(ShrillCreatures, "," & tmp & ",") > 0
-            tmp = INT(RND * 26) + 1
-        Loop
-    End If
-    '4kp end
     PlaySound "enemy_" &tmp, 0, CreatureVolume * SoundTrim("enemy_" &tmp), pan(ActiveBall), 0, 0, 0, 0, AudioFade(ActiveBall) '4kp: was PlaySoundAtBall at full volume, which also pitch-shifted these screams up
     ' if all 5 targets are hit then kill a monster & activate the mystery light
     If light15.state + light16.state + light17.state + light18.state + light19.state = 5 Then
@@ -4678,4 +4668,4 @@ Sub MachineGunSpeedUpTimer_Timer()
     ' Speed up the blinking
     Light31.BlinkInterval = 80
     Light31.State = 2
-End Sub
+End Sub
