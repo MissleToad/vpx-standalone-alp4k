@@ -63,28 +63,7 @@ PuPStart(cPuPPack) 'Check for PuP -
 
 Const BallSize = 50    ' 50 is the normal size used in the core.vbs, VP kicker routines uses this value divided by 2
 Const BallMass = 1     ' 1 is the normal mass
-'4kp start
-Const SongVolume = 0.3 ' 1 is full volume. Value is from 0 to 1 (4kp: back to the original 0.3)
-
-'****************************************************************
-' AUDIO MIX SETTINGS  (4kp, Nov 2026)
-' 1.0 = the original full volume. Each halving is about -6 dB.
-' To make a group louder or quieter, just change its number.
-'****************************************************************
-Const MechVolume     = 0.5  ' flippers, bumpers, slings, kickers, solenoids, plunger, drain
-Const BallFxVolume   = 0.6  ' ball hits: rubbers, metals, targets, gates, ball-to-ball
-Const RollingVolume  = 0.8  ' ball rolling and ball drop sounds
-Const CalloutVolume  = 0.7  ' table voice callouts (vo_ files: jackpot, multiball, player 2...)
-Const CreatureVolume = 0.5  ' idol target screams (enemy_ files) - the "ahhh!" yells near the ramp entrance
-Const EffectVolume   = 0.5  ' thunder, alarm, explosions, fanfares, coin, bonus
-Const AnimalVolume   = 0.5  ' mission-start lion / herd / monkey sounds
-Const SkipShrillCreatures = True     ' True = never play the high-pitched screeches below on idol/blue target hits
-Const ShrillCreatures = ",1,12,13,"  ' enemy_ numbers treated as shrill (keep the commas at both ends)
-Const BattleMusicDuck = 1   ' music level while a PuP mission video plays (1 = no change, 0.5 = half, 0 = mute)
-' Each sound file is also evened out by the SoundTrim list further down, so the
-' numbers above set the level of a whole group of sounds that are already matched.
-Const ThunderGapMs   = 1500 ' minimum time between mission-progress thunder claps (was every hit)
-'4kp end
+Const SongVolume = 0.3 ' 1 is full volume. Value is from 0 to 1
 
 'FlexDMD in high or normal quality
 'change it to True if you have an LCD screen, 256x64
@@ -456,11 +435,11 @@ End Sub
 ' flippers hit Sound
 
 Sub LeftFlipper_Collide(parm)
-    PlaySound "fx_rubber_flipper", 0, CapVol(parm / 60 * BallFxVolume), pan(ActiveBall), 0.05, 0, 0, 0, AudioFade(ActiveBall) '4kp
+    PlaySound "fx_rubber_flipper", 0, parm / 60, pan(ActiveBall), 0.2, 0, 0, 0, AudioFade(ActiveBall)
 End Sub
 
 Sub RightFlipper_Collide(parm)
-    PlaySound "fx_rubber_flipper", 0, CapVol(parm / 60 * BallFxVolume), pan(ActiveBall), 0.05, 0, 0, 0, AudioFade(ActiveBall) '4kp
+    PlaySound "fx_rubber_flipper", 0, parm / 60, pan(ActiveBall), 0.2, 0, 0, 0, AudioFade(ActiveBall)
 End Sub
 
 '*********
@@ -536,20 +515,11 @@ Dim Song
 Song = ""
 
 Sub PlaySong(name)
-    Dim sv '4kp
     If bMusicOn Then
         If Song <> name Then
             StopSound Song
             Song = name
-            '4kp start
-            sv = SongVolume
-            ' 4kp: the PuP mission videos (missions 1-15) loop with their own soundtrack and dialogue,
-            ' so turn the table music down underneath them
-            If usePUP And PUPStatus Then
-                If Battle(CurrentPlayer, 0) > 0 Then sv = SongVolume * BattleMusicDuck
-            End If
-            If sv > 0 Then PlaySound Song, -1, sv
-            '4kp end
+            PlaySound Song, -1, SongVolume
         End If
     End If
 End Sub
@@ -745,119 +715,12 @@ Function AudioFade(ball) 'only on VPX 10.4 and newer
 End Function
 
 Sub PlaySoundAt(soundname, tableobj) 'play sound at X and Y position of an object, mostly bumpers, flippers and other fast objects
-    PlaySound soundname, 0, MechVolume * SoundTrim(soundname), Pan(tableobj), 0.05, 0, 0, 0, AudioFade(tableobj) '4kp: was full volume 1, random pitch 0.2
+    PlaySound soundname, 0, 1, Pan(tableobj), 0.2, 0, 0, 0, AudioFade(tableobj)
 End Sub
 
 Sub PlaySoundAtBall(soundname) ' play a sound at the ball position, like rubbers, targets, metals, plastics
-    '4kp start
-    ' 4kp: scaled by BallFxVolume and capped at 1; removed the speed-based pitch shift (was Pitch*10, up to +8000) that made hits squeal
-    PlaySound soundname, 0, CapVol(Vol(ActiveBall) * BallFxVolume * SoundTrim(soundname)), pan(ActiveBall), 0.05, 0, 0, 0, AudioFade(ActiveBall)
+    PlaySound soundname, 0, Vol(ActiveBall), pan(ActiveBall), 0.2, Pitch(ActiveBall) * 10, 0, 0, AudioFade(ActiveBall)
 End Sub
-
-Function CapVol(v) 'keeps a volume between 0 and 1
-    If v > 1 Then
-        CapVol = 1
-    ElseIf v < 0 Then
-        CapVol = 0
-    Else
-        CapVol = Csng(v)
-    End If
-End Function
-
-' Mix level for a non-positional sound, chosen from its file name
-Function MixVol(soundname)
-    Dim n:n = LCase(soundname)
-    If Left(n, 3) = "vo_" Or Left(n, 6) = "quote_" Then
-        MixVol = CalloutVolume
-    ElseIf Left(n, 6) = "enemy_" Then
-        MixVol = CreatureVolume
-    ElseIf n = "lion" Or n = "herd" Or n = "singe" Then
-        MixVol = AnimalVolume
-    ElseIf n = "fx_spinner" Or n = "fx_knocker" Or n = "fx_ballrel" Or n = "fx_kicker" Then
-        MixVol = MechVolume
-    Else
-        MixVol = EffectVolume
-    End If
-    MixVol = MixVol * SoundTrim(n)
-End Function
-
-Sub PlayMixed(soundname) ' plays a non-positional sound at its mix level
-    If soundname = "" Then Exit Sub
-    PlaySound soundname, 0, MixVol(soundname)
-End Sub
-
-' Per-file level matching. Many of this table's sound files were mastered at very
-' different levels (the lion is about 20 dB hotter than a flipper, some creature screams
-' 10 dB hotter than others). Each value below turns one file down so it sits level with
-' the rest of its group. 1 = unchanged. Values were measured from the files in the .vpx.
-' Sounds not listed are left as they are. Music and the muted quote_ clips are not touched.
-Function SoundTrim(soundname)
-    Select Case LCase(soundname)
-        ' creature
-        Case "enemy_12": SoundTrim = 0.20 'shrill, extra -3 to -5 dB
-        Case "enemy_13": SoundTrim = 0.20 'shrill, extra -3 to -5 dB
-        Case "enemy_21": SoundTrim = 0.38
-        Case "enemy_25": SoundTrim = 0.42
-        Case "enemy_15": SoundTrim = 0.43
-        Case "enemy_4": SoundTrim = 0.43
-        Case "enemy_23": SoundTrim = 0.44
-        Case "enemy_9": SoundTrim = 0.44
-        Case "enemy_10": SoundTrim = 0.47
-        Case "enemy_16": SoundTrim = 0.33 'shrill, extra -3 to -5 dB
-        Case "enemy_1": SoundTrim = 0.30 'shrill, extra -3 to -5 dB
-        Case "enemy_22": SoundTrim = 0.48
-        Case "enemy_3": SoundTrim = 0.50
-        Case "enemy_11": SoundTrim = 0.51
-        Case "enemy_19": SoundTrim = 0.51
-        Case "enemy_8": SoundTrim = 0.51
-        Case "enemy_2": SoundTrim = 0.36 'shrill, extra -3 to -5 dB
-        Case "enemy_14": SoundTrim = 0.54
-        Case "enemy_26": SoundTrim = 0.57
-        Case "enemy_7": SoundTrim = 0.58
-        Case "enemy_17": SoundTrim = 0.59
-        Case "enemy_20": SoundTrim = 0.59
-        Case "enemy_5": SoundTrim = 0.60
-        Case "enemy_6": SoundTrim = 0.64
-        Case "enemy_27": SoundTrim = 0.71
-        Case "enemy_24": SoundTrim = 0.75
-        ' callout
-        Case "vo_youwon": SoundTrim = 0.72
-        Case "vo_superjackpot": SoundTrim = 0.75
-        Case "vo_extraball": SoundTrim = 0.76
-        Case "vo_welldone": SoundTrim = 0.82
-        Case "vo_jackpot": SoundTrim = 0.86
-        Case "vo_multiball": SoundTrim = 0.86
-        Case "vo_player1": SoundTrim = 0.86
-        ' animal
-        Case "lion": SoundTrim = 0.21
-        Case "singe": SoundTrim = 0.41
-        Case "herd": SoundTrim = 0.44
-        ' effect
-        Case "fx_explosion01": SoundTrim = 0.61
-        Case "fx_explosion02": SoundTrim = 0.67
-        Case "fx_thunder1": SoundTrim = 0.81
-        Case "fx_thunder3": SoundTrim = 0.81
-        Case "fx_thunder2": SoundTrim = 0.83
-        Case "fx_thunder4": SoundTrim = 0.85
-        ' mech
-        Case "fx_fire": SoundTrim = 0.29
-        Case "fx_knocker": SoundTrim = 0.34
-        Case "fx_cannon": SoundTrim = 0.40
-        Case "fx_bumper": SoundTrim = 0.53
-        Case "fx_drain": SoundTrim = 0.55
-        Case "fx_ballrel": SoundTrim = 0.62
-        Case "fx_rubber_band": SoundTrim = 0.64
-        Case "fx_metalwire": SoundTrim = 0.68
-        Case "fx_target": SoundTrim = 0.77
-        Case "fx_popper": SoundTrim = 0.79
-        Case "fx_rubber_longband": SoundTrim = 0.79
-        Case "fx_balldrop": SoundTrim = 0.83
-        Case "fx_slingshot": SoundTrim = 0.89
-        Case "fx_metalhit": SoundTrim = 0.94
-        Case Else: SoundTrim = 1
-    End Select
-End Function
-    '4kp end
 
 Function RndNbr(n) 'returns a random number between 1 and n
     Randomize timer
@@ -909,10 +772,10 @@ Sub RollingUpdate()
         If BallVel(BOT(b))> 1 Then
             If BOT(b).z <30 Then
                 ballpitch = Pitch(BOT(b))
-                ballvol = CapVol(Vol(BOT(b)) * RollingVolume) '4kp
+                ballvol = Vol(BOT(b))
             Else
-                ballpitch = Pitch(BOT(b)) + 15000 'increase the pitch on a ramp (4kp: was +50000, caused a high whine)
-                ballvol = CapVol(Vol(BOT(b)) * 3 * RollingVolume) '(4kp: was Vol * 10)
+                ballpitch = Pitch(BOT(b)) + 50000 'increase the pitch on a ramp
+                ballvol = Vol(BOT(b)) * 10
             End If
             rolling(b) = True
             PlaySound("fx_ballrolling" & b), -1, ballvol, Pan(BOT(b)), 0, ballpitch, 1, 0, AudioFade(BOT(b))
@@ -925,7 +788,7 @@ Sub RollingUpdate()
 
         ' rothbauerw's Dropping Sounds
         If BOT(b).VelZ <-1 and BOT(b).z <55 and BOT(b).z> 27 Then 'height adjust for ball drop sounds
-            PlaySound "fx_balldrop", 0, CapVol(ABS(BOT(b).velz) / 17 * RollingVolume), Pan(BOT(b)), 0, 0, 1, 0, AudioFade(BOT(b)) '4kp
+            PlaySound "fx_balldrop", 0, ABS(BOT(b).velz) / 17, Pan(BOT(b)), 0, Pitch(BOT(b)), 1, 0, AudioFade(BOT(b))
         End If
 
         ' jps ball speed control
@@ -949,7 +812,7 @@ End Sub
 '**********************
 
 Sub OnBallBallCollision(ball1, ball2, velocity)
-    PlaySound "fx_collide", 0, CapVol(Csng(velocity) ^2 / 2000 * BallFxVolume), Pan(ball1), 0, 0, 0, 0, AudioFade(ball1) '4kp
+    PlaySound "fx_collide", 0, Csng(velocity) ^2 / 2000, Pan(ball1), 0, Pitch(ball1), 0, 0, AudioFade(ball1)
 End Sub
 
 '******************************
@@ -1273,7 +1136,7 @@ pupevent 804
 
         ' play a sound if more than 1 player
         If PlayersPlayingGame > 1 Then
-            PlayMixed "vo_player" &CurrentPlayer '4kp
+            PlaySound "vo_player" &CurrentPlayer
             DMD "_", CL("PLAYER " &CurrentPlayer), "_", eNone, eNone, eNone, 800, True, ""
         End If
     End If
@@ -1633,11 +1496,12 @@ Sub AwardJackpot() 'award a normal jackpot, double or triple jackpot
     Dim tmp
     DMD CL(FormatScore(Jackpot(CurrentPlayer))), CL("JACKPOT"), "d_border", eBlinkFast, eBlinkFast, eNone, 1000, True, ""
     DOF 126, DOFPulse
-    tmp = INT(RND * 3) '4kp: was RND*2 with three "Case 0" lines, so only vo_Jackpot could ever play
+pupevent 808
+    tmp = INT(RND * 2)
     Select Case tmp
-        Case 0:PlayMixed "vo_Jackpot":pupevent 808 '4kp
-        Case 1:PlayMixed "vo_Jackpot2":pupevent 809 '4kp
-        Case 2:PlayMixed "vo_Jackpot3":pupevent 810 '4kp
+        Case 0:PlaySound "vo_Jackpot":pupevent 808
+        Case 0:PlaySound "vo_Jackpot2":pupevent 809
+        Case 0:PlaySound "vo_Jackpot3":pupevent 810
     End Select
     AddScore Jackpot(CurrentPlayer)
     LightEffect 2
@@ -1664,7 +1528,7 @@ pupevent 812
     'show dmd animation
     DMD CL(FormatScore(SkillshotValue(CurrentPlayer))), CL(("SKILLSHOT")), "d_border", eBlinkFast, eBlink, eNone, 1000, True, ""
     DOF 127, DOFPulse
-    PlayMixed "fx_fanfare2" '4kp
+    PlaySound "fx_fanfare2"
     Addscore SkillShotValue(CurrentPlayer)
     ' increment the skillshot value with 250.000
     SkillShotValue(CurrentPlayer) = SkillShotValue(CurrentPlayer) + 250000
@@ -1748,7 +1612,7 @@ Sub CheckHighscore()
     End If
 
     If tmp > HighScore(3)Then
-        PlayMixed SoundFXDOF("fx_Knocker", 122, DOFPulse, DOFKnocker) '4kp
+        PlaySound SoundFXDOF("fx_Knocker", 122, DOFPulse, DOFKnocker)
         DOF 121, DOFPulse
         HighScore(3) = tmp
         'enter player's name
@@ -2123,7 +1987,7 @@ Sub DMDHead()
         End Select
     Next
     if(dqSound(dqHead) <> "")Then
-        PlayMixed dqSound(dqHead) '4kp: was full volume
+        PlaySound(dqSound(dqHead))
     End If
     DMDEffectTimer.Enabled = True
 End Sub
@@ -3737,15 +3601,7 @@ Sub Check5BankTargets
     FlashForMs f5, 1000, 50, 0
     FlashForMs f6, 1000, 50, 0
     tmp = INT(RND * 26) + 1
-    '4kp start
-    ' skip the shrill bird/eagle screeches when SkipShrillCreatures is True
-    If SkipShrillCreatures Then
-        Do While InStr(ShrillCreatures, "," & tmp & ",") > 0
-            tmp = INT(RND * 26) + 1
-        Loop
-    End If
-    '4kp end
-    PlaySound "enemy_" &tmp, 0, CreatureVolume * SoundTrim("enemy_" &tmp), pan(ActiveBall), 0, 0, 0, 0, AudioFade(ActiveBall) '4kp: was PlaySoundAtBall at full volume, which also pitch-shifted these screams up
+    PlaySoundAtBall "enemy_" &tmp
     ' if all 5 targets are hit then kill a monster & activate the mystery light
     If light15.state + light16.state + light17.state + light18.state + light19.state = 5 Then
         ' kill a monster
@@ -4266,14 +4122,14 @@ Sub StartBattle
     Battle(CurrentPlayer, 0) = NewBattle
     Light26.State = 0
     ChangeSong
-    PlayMixed "fx_alarm" '4kp
+    PlaySound "fx_alarm"
     EnableBallsaver 15 'start a 15 seconds ball saver
     Select Case NewBattle
         Case 1 'Serpent Yards = Super Spinners
             DMD CL("AT NIGHT THEY FLY"), CL("SHOOT THE SPINNERS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 817
 pupevent 818
-			PlayMixed "quote_1" '4kp
+			PlaySound "quote_1"
 			CabGlass.visible = 1
 			CabGlass.ImageA = "night"
             Light45.State = 2
@@ -4283,7 +4139,7 @@ pupevent 818
             DMD CL("A TINY BITE"), CL("HIT THE POP BUMPERS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 819
 pupevent 820
-			PlayMixed "quote_2" '4kp
+			PlaySound "quote_2"
             Light22.State = 2
             LightSeqBumpers.Play SeqRandom, 10, , 1000
             SuperBumperHits = 0
@@ -4291,8 +4147,8 @@ pupevent 820
             DMD CL("NOT AN EASY MISSION"), CL("SHOOT THE RAMPS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 821
 pupevent 822
-			PlayMixed "quote_3" '4kp
-			PlayMixed "singe" '4kp
+			PlaySound "quote_3"
+			Playsound "singe"
             Light47.State = 2
             Light48.State = 2
             RampHits3 = 0
@@ -4300,8 +4156,8 @@ pupevent 822
             DMD CL("HE LIKE YOUR TASTE"), CL("SHOOT THE ORBITS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 823
 pupevent 824
-			PlayMixed "quote_4" '4kp
-			PlayMixed "lion" '4kp
+			PlaySound "quote_4"
+			Playsound "lion"
             Light45.State = 2
             Light49.State = 2
             OrbitHits = 0
@@ -4309,7 +4165,7 @@ pupevent 824
             DMD CL("FASTER THAN BAMBOO"), CL("SHOOT THE LIGHTS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 825
 pupevent 826
-			PlayMixed "quote_5" '4kp
+			PlaySound "quote_5"
 			CabGlass.visible = 1
 			CabGlass.ImageA = "bamboo"
             Light44.State = 2
@@ -4323,7 +4179,7 @@ pupevent 826
             DMD CL("VAN PELT"), CL("SHOOT THE LIGHTS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 827
 pupevent 828
-			PlayMixed "quote_6" '4kp
+			PlaySound "quote_6"
 			CabGlass.visible = 1
 			CabGlass.ImageA = "hunter"
             Light44.State = 2
@@ -4331,15 +4187,15 @@ pupevent 828
             DMD CL("STAMPEDE"), CL("SHOOT THE TARGETS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 829
 pupevent 830
-			PlayMixed "quote_7" '4kp
-			PlayMixed "herd" '4kp
+			PlaySound "quote_7"
+			Playsound "herd"
             LightSeqAllTargets.Play SeqRandom, 10, , 1000
             TargetHits7 = 0
         Case 8 'ChichÃ©n ItzÃ¡ = Left & Right Targets
             DMD CL("PENALTY"), CL("SHOOT THE TARGETS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 831
 pupevent 832
-			PlayMixed "quote_8" '4kp
+			PlaySound "quote_8"
             Light44.State = 2
             Light50.State = 2
             TargetHits8 = 0
@@ -4348,7 +4204,7 @@ pupevent 832
 pupevent 833
 pupevent 834
 			Start_Fog
-			PlayMixed "quote_9" '4kp
+			PlaySound "quote_9"
             Light29.State = 2
             CaptiveBallHits = 0
         Case 10 'Monte Alban = Ramps and Orbits
@@ -4356,7 +4212,7 @@ pupevent 834
             DMD CL("BEWARE OF THE GROUND"), CL("SHOOT RAMPS ORBITS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 835
 pupevent 836
-			PlayMixed "quote_10" '4kp
+			PlaySound "quote_10"
 			CabGlass.visible = 1
 			CabGlass.ImageA = "beware"
             Light47.State = 2
@@ -4366,7 +4222,7 @@ pupevent 836
             DMD CL("NEED A HAND"), CL("SHOOT BLUE TARGETS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 837
 pupevent 838
-			PlayMixed "quote_11" '4kp
+			PlaySound "quote_11"
 			CabGlass.visible = 1
 			CabGlass.ImageA = "spider"
             LightSeqBlueTargets.Play SeqRandom, 10, , 1000
@@ -4375,7 +4231,7 @@ pupevent 838
             DMD CL("ALMOST THERE ?"), CL("SHOOT THE LOOPS"), "", eNone, eNone, eNone, 1500, True, ""
 pupevent 839
 pupevent 840
-			PlayMixed "quote_12" '4kp
+			PlaySound "quote_12"
 			CabGlass.visible = 1
 			CabGlass.ImageA = "fissure"
             Light45.State = 2
@@ -4412,19 +4268,10 @@ End Sub
 
 ' wizard modes can't be won, you simply play them.
 ' check if the battle is completed
-Dim LastThunderTime:LastThunderTime = -100000 '4kp
-
 Sub CheckWinBattle
     dim tmp
     tmp = INT(RND * 7) + 1
-    '4kp start
-    ' 4kp: this ran on every mission hit (every spinner spin in Mission 1), stacking full-volume thunder.
-    ' Now quieter and at most one clap every ThunderGapMs.
-    If GameTime - LastThunderTime > ThunderGapMs Then
-        PlayMixed "fx_thunder" & tmp
-        LastThunderTime = GameTime
-    End If
-    '4kp end
+    PlaySound "fx_thunder" & tmp
     DOF 126, DOFPulse
     LightSeqInserts.StopPlay 'stop the light effects before starting again so they don't play too long.
     LightEffect 3
@@ -4481,12 +4328,10 @@ Sub WinBattle
     DOF 139, DOFPulse
     tmp = INT(RND * 4)
     Select Case tmp
-        '4kp start
-        Case 0:vpmtimer.addtimer 1500, "PlayMixed ""vo_excelent"" '"
-        Case 1:vpmtimer.addtimer 1500, "PlayMixed ""vo_impressive"" '"
-        Case 2:vpmtimer.addtimer 1500, "PlayMixed ""vo_welldone"" '"
-        Case 3:vpmtimer.addtimer 1500, "PlayMixed ""vo_YouWon"" '"
-        '4kp end
+        Case 0:vpmtimer.addtimer 1500, "PlaySound ""vo_excelent"" '"
+        Case 1:vpmtimer.addtimer 1500, "PlaySound ""vo_impressive"" '"
+        Case 2:vpmtimer.addtimer 1500, "PlaySound ""vo_welldone"" '"
+        Case 3:vpmtimer.addtimer 1500, "PlaySound ""vo_YouWon"" '"
     End Select
     StopBattle2
     NewBattle = 0
@@ -4678,4 +4523,4 @@ Sub MachineGunSpeedUpTimer_Timer()
     ' Speed up the blinking
     Light31.BlinkInterval = 80
     Light31.State = 2
-End Sub
+End Sub
