@@ -1,4 +1,5 @@
 ---
+enabled: false
 fps: 60
 mainNotes: "Twas a long time ago, longer now than it seems..."
 pupArchiveFormat: "rar"
