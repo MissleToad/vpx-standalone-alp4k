@@ -1,14 +1,15 @@
 ---
-backglassChecksum: "1eb40733e944c74b2e3987c62732b96d"
-backglassVPSId: "S_yauN-9Xt"
-enabled: false
-fps: 55
-romChecksum: "9c2f08434930f74de106906e2deb7f4d"
+backglassChecksum: "0D2268D253DE99D43008074219151AA4"
+backglassNotes: "Download - 'Motordome (Bally 1986) full dmd.zip', version 1.0.0"
+backglassVPSId: "TiqND_RdR_"
+fps: 60
+romChecksum: "9C2F08434930F74DE106906E2DEB7F4D"
+romNotes: "Download - 'motrdome.zip'"
 romVPSId: "modaWsPPYc"
-tableNotes: "Download 'Motordome (Bally 1986) [jpsalas 2026 - v7].zip'"
+tableNotes: "Download - 'Motordome (Bally 1986) [jpsalas 2026 - v7].zip', version 7.0"
 tableVPSId: "uwY8TgALj4"
-tagline: "'The Next Trend begins with Motordome'"
 testers:
+  - "Missile Toad"
   - "Wraith"
   - "shaver"
 vpxChecksum: "7255A8B65922E946B290856960F231A5"
